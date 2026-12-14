@@ -14,6 +14,7 @@ export default function App() {
       <Route path="/" element={<AdminPanel />} />
       <Route path="/tecnicos" element={<TecnicosView />} />
       <Route path="/estadisticas" element={<EstadisticasView />} />
+      <Route path="/portal-cliente" element={<PortalCliente />} />
     </Routes>
   );
 }

@@ -14,6 +14,86 @@ const WISP_CLIENTES_URL = "https://api.wisphub.app/api/instalaciones/";
 const WISP_CLIENTES = "https://api.wisphub.app/api/clientes/";
 const WISP_TICKETS_URL = "https://api.wisphub.app/api/tickets/";
 const WISP_FORMAS_PAGO_URL = "https://api.wisphub.app/api/formas-de-pago/";
+const WISP_FACTURAS_URL = "https://api.wisphub.app/api/facturas/";
+
+app.get('/api/wisphub/portal-cliente/:cedula', async (req, res) => {
+    try {
+        const { cedula } = req.params;
+        if (!cedula || cedula.trim().length < 5) {
+            return res.status(400).json({ success: false, message: 'Ingrese un número de cédula válido.' });
+        }
+
+        const headers = {
+            'Authorization': `Api-Key ${WISP_API_TOKEN}`,
+            'Content-Type': 'application/json'
+        };
+
+        // 1. Buscar cliente por cédula en WispHub
+        const clienteResp = await axios.get(WISP_CLIENTES, {
+            params: { cedula: cedula.trim() },
+            headers
+        });
+
+        const clientes = clienteResp.data.results || clienteResp.data;
+        if (!Array.isArray(clientes) || clientes.length === 0) {
+            return res.status(404).json({ success: false, message: 'No se encontró ningún cliente con esa cédula.' });
+        }
+
+        const cliente = clientes[0];
+
+        // 2. Consultar facturas pendientes del cliente
+        const facturasResp = await axios.get(WISP_FACTURAS_URL, {
+            params: {
+                cliente: cliente.id_servicio || cliente.id,
+                estado: 'Pendiente'
+            },
+            headers
+        });
+
+        const facturasLista = facturasResp.data.results || facturasResp.data;
+        const facturasPendientes = (Array.isArray(facturasLista) ? facturasLista : []).map(f => ({
+            id_factura: f.id_factura || f.id,
+            folio: f.folio || f.id_factura || f.id,
+            fecha_emision: f.fecha_emision,
+            fecha_vencimiento: f.fecha_vencimiento,
+            total: f.total || f.saldo || 0,
+            estado: f.estado,
+            // Enlace directo si la API de facturas lo devuelve en tu instancia
+            url_pago: f.url_pago || f.link_pago || null
+        }));
+
+        // 3. Traer catálogo de formas de pago
+        const formasResp = await axios.get(WISP_FORMAS_PAGO_URL, {
+            params: { limit: 100, offset: 0 },
+            headers
+        });
+
+        const formasPago = formasResp.data.results || formasResp.data;
+
+        res.json({
+            success: true,
+            cliente: {
+                id_servicio: cliente.id_servicio || cliente.id,
+                nombre: cliente.nombre || cliente.nombre_completo,
+                cedula: cliente.cedula,
+                email: cliente.email || cliente.correo || '',
+                telefono: cliente.telefono || '',
+                direccion: cliente.direccion || '',
+                estado: cliente.estado || 'Activo'
+            },
+            facturas: facturasPendientes,
+            formasPago: Array.isArray(formasPago) ? formasPago : []
+        });
+
+    } catch (error) {
+        console.error("Error en portal-cliente:", error.response?.data || error.message);
+        res.status(500).json({
+            success: false,
+            message: 'Error al consultar la información del cliente en WispHub',
+            detalle: error.response?.data || error.message
+        });
+    }
+});
 
 // Ruta para probar y consultar las formas de pago en WispHub
 app.get('/api/wisphub/formas-de-pago', async (req, res) => {
