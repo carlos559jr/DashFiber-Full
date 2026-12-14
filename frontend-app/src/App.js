@@ -6,7 +6,7 @@ import EstadisticasView from './components/EstadisticasView';
 import InstalacionesTable from './components/InstalacionesTable';
 import TicketsTable from './components/TicketsTable';
 import CronogramaSection from './components/CronogramaSection';
-import PortalCliente from './PortalCliente';
+import PortalCliente from './components/PortalCliente';
 import './App.css';
 
 export default function App() {
@@ -575,6 +575,7 @@ function AdminPanel() {
           handleCambiarEstadoAdmin={handleCambiarEstadoAdmin}
           iniciarEdicion={iniciarEdicion}
           eliminarActividad={eliminarActividad}
+          setFiltroFecha={setFiltroFecha}
         />
 
         {/* NAVEGACIÓN INFERIOR */}

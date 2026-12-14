@@ -17,6 +17,7 @@ export default function CronogramaSection({
   filtroGeneral,
   setFiltroGeneral,
   filtroFecha,
+  setFiltroFecha,
   handleFiltroChange,
   consultarCronograma,
   cronogramaOrdenado,
