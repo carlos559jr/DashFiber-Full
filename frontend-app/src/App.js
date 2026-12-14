@@ -6,6 +6,7 @@ import EstadisticasView from './components/EstadisticasView';
 import InstalacionesTable from './components/InstalacionesTable';
 import TicketsTable from './components/TicketsTable';
 import CronogramaSection from './components/CronogramaSection';
+import PortalCliente from './PortalCliente';
 import './App.css';
 
 export default function App() {
