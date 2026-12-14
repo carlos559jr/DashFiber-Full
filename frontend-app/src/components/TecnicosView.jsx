@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
-import './App.css';
 
 export default function TecnicosView() {
   const obtenerFechaHoy = () => {
