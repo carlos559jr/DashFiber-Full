@@ -13,6 +13,39 @@ const WISP_API_TOKEN = "LV4cqkWk.Q75LCb5TdjjavsjU4Kth0Nqem20Ki27c";
 const WISP_CLIENTES_URL = "https://api.wisphub.app/api/instalaciones/";
 const WISP_CLIENTES = "https://api.wisphub.app/api/clientes/";
 const WISP_TICKETS_URL = "https://api.wisphub.app/api/tickets/";
+const WISP_FORMAS_PAGO_URL = "https://api.wisphub.app/api/formas-de-pago/";
+
+// Ruta para probar y consultar las formas de pago en WispHub
+app.get('/api/wisphub/formas-de-pago', async (req, res) => {
+    try {
+        const limit = req.query.limit || 100;
+        const offset = req.query.offset || 0;
+
+        const response = await axios.get(WISP_FORMAS_PAGO_URL, {
+            params: { limit, offset },
+            headers: {
+                'Authorization': `Api-Key ${WISP_API_TOKEN}`,
+                'Content-Type': 'application/json'
+            }
+        });
+
+        console.log("Respuesta formas de pago WispHub:", response.data);
+
+        const formasPago = response.data.results || response.data;
+        res.json({
+            success: true,
+            count: response.data.count ?? (Array.isArray(formasPago) ? formasPago.length : 0),
+            data: formasPago
+        });
+    } catch (error) {
+        console.error("Error al consultar formas de pago:", error.response?.data || error.message);
+        res.status(error.response?.status || 500).json({
+            success: false,
+            message: 'Error al consultar formas de pago en WispHub',
+            detalle: error.response?.data || error.message
+        });
+    }
+});
 
 // Configuración de la base de datos PostgreSQL (Supabase)
 const pool = new Pool({
