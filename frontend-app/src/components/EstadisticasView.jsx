@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import * as XLSX from 'xlsx';
-import './App.css';
+import '../App.css';
 
 export default function EstadisticasView() {
   // Obtener el primer y último día del mes actual por defecto
