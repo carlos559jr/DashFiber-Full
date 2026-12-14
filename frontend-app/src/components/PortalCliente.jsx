@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 
-// Reemplaza esto con el subdominio real del portal de saldo de FiberFast en WispHub
-const WISPHUB_PORTAL_BASE_URL = "https://clientes.wisphub.app/saldo/";
+const WISPHUB_PORTAL_BASE_URL = "https://clientes.portalinternet.app/saldo/fiber-fast-connection/factura/";
 
 export default function PortalCliente() {
   const [cedula, setCedula] = useState('');
@@ -23,7 +22,9 @@ export default function PortalCliente() {
     setMostrarInstruccionesManual(false);
 
     try {
-      const res = await axios.get(`https://dashfiber-backend.onrender.com/api/wisphub/portal-cliente/${encodeURIComponent(cedula.trim())}`);
+      const res = await axios.get(
+        `https://dashfiber-backend.onrender.com/api/wisphub/portal-cliente/${encodeURIComponent(cedula.trim())}`
+      );
       if (res.data.success) {
         setDatosCliente(res.data.cliente);
         setFacturas(res.data.facturas || []);
@@ -60,19 +61,25 @@ export default function PortalCliente() {
           : (datosCliente?.precio_plan || 0)
       );
 
+  const resolverUrlPago = () => {
+    if (facturaSeleccionada?.url_pago) {
+      return facturaSeleccionada.url_pago;
+    }
+    return WISPHUB_PORTAL_BASE_URL;
+  };
+
   const handlePagar = () => {
     if (!metodoSeleccionado || !datosCliente) return;
 
     const nombreMetodo = (metodoSeleccionado.nombre || '').toLowerCase();
 
-    // Si es CobraNet o Wompi (pasarela en línea), redirige al checkout / portal de saldo
+    // Si es CobraNet o Wompi (pasarela en línea), abre el portal de factura/saldo de FiberFast
     if (nombreMetodo.includes('cobranet') || nombreMetodo.includes('wompi')) {
-      const urlDestino = facturaSeleccionada?.url_pago || WISPHUB_PORTAL_BASE_URL;
-      window.open(urlDestino, '_blank', 'noopener,noreferrer');
+      window.open(resolverUrlPago(), '_blank', 'noopener,noreferrer');
       return;
     }
 
-    // Si es Nequi, Transferencia o Efectivo, muestra los datos de pago directo
+    // Para Nequi, Transferencia o Efectivo muestra las instrucciones directas
     setMostrarInstruccionesManual(true);
   };
 
