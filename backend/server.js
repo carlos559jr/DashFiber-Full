@@ -95,6 +95,38 @@ app.get('/api/wisphub/portal-cliente/:cedula', async (req, res) => {
     }
 });
 
+app.get('/api/wisphub/clientes/:id_servicio/saldo', async (req, res) => {
+    try {
+        const { id_servicio } = req.params;
+        const shortUrl = req.query.short_url || 'true';
+
+        const response = await axios.get(
+            `https://api.wisphub.app/api/clientes/${encodeURIComponent(id_servicio)}/saldo/`,
+            {
+                params: { short_url: shortUrl },
+                headers: {
+                    'Authorization': `Api-Key ${WISP_API_TOKEN}`,
+                    'Content-Type': 'application/json'
+                }
+            }
+        );
+
+        console.log(`Respuesta saldo servicio ${id_servicio}:`, response.data);
+
+        res.json({
+            success: true,
+            data: response.data
+        });
+    } catch (error) {
+        console.error("Error al consultar saldo WispHub:", error.response?.data || error.message);
+        res.status(error.response?.status || 500).json({
+            success: false,
+            message: 'Error al consultar el saldo del servicio en WispHub',
+            detalle: error.response?.data || error.message
+        });
+    }
+});
+
 // Ruta para probar y consultar las formas de pago en WispHub
 app.get('/api/wisphub/formas-de-pago', async (req, res) => {
     try {
