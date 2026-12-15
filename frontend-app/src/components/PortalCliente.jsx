@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 
-const WISPHUB_PORTAL_BASE_URL = "https://clientes.portalinternet.app/saldo/fiber-fast-connection/factura/";
+const COBRANET_PAY_LINK = "https://app.refacil.co/refacilpay/payLink/169/40e911e0-f7df-11f1-a7dc-a76036fc2af3";
+const WISPHUB_PORTAL_FALLBACK_URL = "https://clientes.portalinternet.app/saldo/fiber-fast-connection/factura/";
 
 export default function PortalCliente() {
   const [cedula, setCedula] = useState('');
@@ -36,7 +37,6 @@ export default function PortalCliente() {
           setFacturaSeleccionada(null);
         }
 
-        // Preseleccionar CobraNet si existe en la lista
         const cobranet = (res.data.formasPago || []).find(
           (m) => (m.nombre || '').toLowerCase().includes('cobranet')
         );
@@ -52,7 +52,6 @@ export default function PortalCliente() {
     }
   };
 
-  // Monto a pagar: factura seleccionada -> saldo del cliente -> precio del plan
   const montoAPagar = facturaSeleccionada
     ? Number(facturaSeleccionada.total || 0)
     : Number(
@@ -61,11 +60,28 @@ export default function PortalCliente() {
           : (datosCliente?.precio_plan || 0)
       );
 
-  const resolverUrlPago = () => {
-    if (facturaSeleccionada?.url_pago) {
-      return facturaSeleccionada.url_pago;
+  const normalizarUrl = (url) => {
+    if (!url) return null;
+    if (url.startsWith('http://') || url.startsWith('https://')) return url;
+    return `https://${url}`;
+  };
+
+  const resolverUrlPasarela = (nombreMetodo) => {
+    const linkFactura =
+      facturaSeleccionada?.url_pago ||
+      facturaSeleccionada?.link_pago ||
+      facturaSeleccionada?.pay_link;
+    if (linkFactura) return normalizarUrl(linkFactura);
+
+    if (datosCliente?.url_pago) {
+      return normalizarUrl(datosCliente.url_pago);
     }
-    return WISPHUB_PORTAL_BASE_URL;
+
+    if (nombreMetodo.includes('cobranet') && COBRANET_PAY_LINK) {
+      return normalizarUrl(COBRANET_PAY_LINK);
+    }
+
+    return WISPHUB_PORTAL_FALLBACK_URL;
   };
 
   const handlePagar = () => {
@@ -73,13 +89,11 @@ export default function PortalCliente() {
 
     const nombreMetodo = (metodoSeleccionado.nombre || '').toLowerCase();
 
-    // Si es CobraNet o Wompi (pasarela en línea), abre el portal de factura/saldo de FiberFast
     if (nombreMetodo.includes('cobranet') || nombreMetodo.includes('wompi')) {
-      window.open(resolverUrlPago(), '_blank', 'noopener,noreferrer');
+      window.open(resolverUrlPasarela(nombreMetodo), '_blank', 'noopener,noreferrer');
       return;
     }
 
-    // Para Nequi, Transferencia o Efectivo muestra las instrucciones directas
     setMostrarInstruccionesManual(true);
   };
 

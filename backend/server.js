@@ -18,9 +18,9 @@ const WISP_FACTURAS_URL = "https://api.wisphub.app/api/facturas/";
 
 app.get('/api/wisphub/portal-cliente/:cedula', async (req, res) => {
     try {
-        const { cedula } = req.params;
-        if (!cedula || cedula.trim().length < 5) {
-            return res.status(400).json({ success: false, message: 'Ingrese un número de cédula válido.' });
+        const cedulaBuscada = String(req.params.cedula || '').trim();
+        if (!cedulaBuscada) {
+            return res.status(400).json({ success: false, message: 'Ingrese una cédula válida.' });
         }
 
         const headers = {
@@ -30,70 +30,87 @@ app.get('/api/wisphub/portal-cliente/:cedula', async (req, res) => {
 
         // 1. Buscar cliente por cédula en WispHub
         const clienteResp = await axios.get(WISP_CLIENTES, {
-            params: { cedula: cedula.trim() },
+            params: { limit: 100, offset: 0, cedula: cedulaBuscada },
             headers
         });
 
-        const clientes = clienteResp.data.results || clienteResp.data;
-        if (!Array.isArray(clientes) || clientes.length === 0) {
-            return res.status(404).json({ success: false, message: 'No se encontró ningún cliente con esa cédula.' });
+        const rawClientes = clienteResp.data.results || clienteResp.data.data || clienteResp.data || [];
+        const listaClientes = Array.isArray(rawClientes) ? rawClientes : [];
+
+        const cliente = listaClientes.find((c) => {
+            const doc = String(c.cedula || c.identificacion || c.documento || c.nit || '').trim();
+            return doc === cedulaBuscada;
+        });
+
+        if (!cliente) {
+            return res.status(404).json({
+                success: false,
+                message: `No se encontró ningún cliente con la cédula ${cedulaBuscada}.`
+            });
         }
 
-        const cliente = clientes[0];
+        const idServicio = cliente.id_servicio || cliente.servicio || cliente.id;
 
-        // 2. Consultar facturas pendientes del cliente
-        const facturasResp = await axios.get(WISP_FACTURAS_URL, {
-            params: {
-                cliente: cliente.id_servicio || cliente.id,
-                estado: 'Pendiente'
-            },
-            headers
-        });
+        // 2. Consultar saldo y url_pago directo usando el id_servicio
+        let saldoInfo = null;
+        if (idServicio) {
+            try {
+                const saldoResp = await axios.get(
+                    `https://api.wisphub.app/api/clientes/${encodeURIComponent(idServicio)}/saldo/`,
+                    {
+                        params: { short_url: 'true' },
+                        headers
+                    }
+                );
+                saldoInfo = saldoResp.data || null;
+            } catch (saldoErr) {
+                console.warn(`No se pudo consultar saldo para servicio ${idServicio}:`, saldoErr.response?.data || saldoErr.message);
+            }
+        }
 
-        const facturasLista = facturasResp.data.results || facturasResp.data;
-        const facturasPendientes = (Array.isArray(facturasLista) ? facturasLista : []).map(f => ({
-            id_factura: f.id_factura || f.id,
-            folio: f.folio || f.id_factura || f.id,
-            fecha_emision: f.fecha_emision,
-            fecha_vencimiento: f.fecha_vencimiento,
-            total: f.total || f.saldo || 0,
-            estado: f.estado,
-            // Enlace directo si la API de facturas lo devuelve en tu instancia
-            url_pago: f.url_pago || f.link_pago || null
-        }));
+        const rawUrlPago = saldoInfo?.url_pago || null;
+        const urlPagoNormalizada = rawUrlPago
+            ? (rawUrlPago.startsWith('http://') || rawUrlPago.startsWith('https://')
+                ? rawUrlPago
+                : `https://${rawUrlPago}`)
+            : null;
 
-        // 3. Traer catálogo de formas de pago
+        // 3. Traer formas de pago
         const formasResp = await axios.get(WISP_FORMAS_PAGO_URL, {
             params: { limit: 100, offset: 0 },
             headers
         });
 
-        const formasPago = formasResp.data.results || formasResp.data;
+        const rawFormas = formasResp.data.results || formasResp.data.data || formasResp.data || [];
 
         res.json({
             success: true,
             cliente: {
-                id_servicio: cliente.id_servicio || cliente.id,
-                nombre: cliente.nombre || cliente.nombre_completo,
-                cedula: cliente.cedula,
+                id_servicio: idServicio,
+                nombre: saldoInfo?.nombre || cliente.nombre || cliente.nombre_completo || 'Sin nombre',
+                cedula: String(cliente.cedula || cliente.identificacion || cedulaBuscada),
                 email: cliente.email || cliente.correo || '',
-                telefono: cliente.telefono || '',
+                telefono: cliente.telefono || cliente.celular || '',
                 direccion: cliente.direccion || '',
-                estado: cliente.estado || 'Activo'
+                estado: saldoInfo?.estado || cliente.estado || 'Activo',
+                plan: cliente.plan_internet?.nombre || cliente.plan || 'Servicio Internet',
+                precio_plan: Number(cliente.precio_plan ?? cliente.plan_internet?.precio ?? cliente.costo ?? 0),
+                saldo: Number(saldoInfo?.saldo ?? cliente.saldo ?? cliente.deuda ?? 0),
+                url_pago: urlPagoNormalizada
             },
-            facturas: facturasPendientes,
-            formasPago: Array.isArray(formasPago) ? formasPago : []
+            facturas: Array.isArray(saldoInfo?.facturas) ? saldoInfo.facturas : [],
+            formasPago: Array.isArray(rawFormas) ? rawFormas : []
         });
-
     } catch (error) {
         console.error("Error en portal-cliente:", error.response?.data || error.message);
-        res.status(500).json({
+        res.status(error.response?.status || 500).json({
             success: false,
             message: 'Error al consultar la información del cliente en WispHub',
             detalle: error.response?.data || error.message
         });
     }
 });
+
 
 app.get('/api/wisphub/clientes/:id_servicio/saldo', async (req, res) => {
     try {
